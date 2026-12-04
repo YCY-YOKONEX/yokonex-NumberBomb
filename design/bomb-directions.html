@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>数字炸弹 · 三个动效方向</title>
+  <style>
+    :root {
+      --navy: #0d0a0b;
+      --navy-2: #171012;
+      --paper: #f7ece8;
+      --muted: #a88b8a;
+      --coral: #ff5a45;
+      --coral-light: #ff806c;
+      --orange: #f29a58;
+      --red-deep: #8d152e;
+      --line: rgba(255, 90, 69, .22);
+      --danger: 34;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-width: 320px;
+      color: var(--paper);
+      background:
+        radial-gradient(circle at 50% -10%, rgba(255, 90, 69, .13), transparent 34rem),
+        var(--navy);
+      font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    }
+
+    .board {
+      width: min(1480px, calc(100% - 48px));
+      margin: 0 auto;
+      padding: 54px 0 70px;
+    }
+
+    .masthead {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 32px;
+      padding-bottom: 30px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .eyebrow {
+      margin: 0 0 14px;
+      color: var(--coral-light);
+      font: 700 12px/1.2 ui-monospace, SFMono-Regular, Consolas, monospace;
+      letter-spacing: .24em;
+      text-transform: uppercase;
+    }
+
+    h1, h2, p { margin: 0; }
+    h1 {
+      max-width: 760px;
+      font-size: clamp(34px, 5vw, 72px);
+      line-height: .98;
+      letter-spacing: -.06em;
+    }
+
+    .intro {
+      max-width: 380px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.8;
+    }
+
+    .control {
+      display: grid;
+      grid-template-columns: auto minmax(220px, 440px) auto;
+      align-items: center;
+      gap: 18px;
+      margin: 30px 0 22px;
+      color: var(--muted);
+      font: 12px/1.2 ui-monospace, SFMono-Regular, Consolas, monospace;
+      letter-spacing: .08em;
+    }
+
+    .control strong {
+      color: var(--paper);
+      font-size: 18px;
+      letter-spacing: 0;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      height: 4px;
+      accent-color: var(--coral);
+      cursor: pointer;
+    }
+
+    .directions {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .direction {
+      position: relative;
+      min-height: 710px;
+      overflow: hidden;
+      background: rgba(23, 16, 18, .92);
+      border: 1px solid rgba(255, 90, 69, .24);
+    }
+
+    .direction::after {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      content: "";
+      background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, .03) 50%, transparent 62%);
+      opacity: .6;
+    }
+
+    .direction-head,
+    .direction-copy {
+      position: relative;
+      z-index: 2;
+      padding: 25px 25px 0;
+    }
+
+    .direction-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 14px;
+    }
+
+    .direction-index {
+      color: var(--coral);
+      font: 12px/1 ui-monospace, SFMono-Regular, Consolas, monospace;
+      letter-spacing: .16em;
+    }
+
+    h2 {
+      margin-top: 12px;
+      font-size: 26px;
+      letter-spacing: -.04em;
+    }
+
+    .tag {
+      padding: 7px 9px;
+      color: var(--paper);
+      border: 1px solid rgba(247, 236, 232, .28);
+      font: 10px/1 ui-monospace, SFMono-Regular, Consolas, monospace;
+      letter-spacing: .12em;
+      white-space: nowrap;
+    }
+
+    .stage {
+      position: relative;
+      height: 390px;
+      margin: 20px 18px 0;
+      overflow: hidden;
+      isolation: isolate;
+    }
+
+    .stage::before {
+      position: absolute;
+      inset: 14% 4% 4%;
+      z-index: -1;
+      border: 1px solid rgba(255, 90, 69, .13);
+      content: "";
+    }
+
+    .grid-lines {
+      position: absolute;
+      inset: 0;
+      opacity: .34;
+      background-image:
+        linear-gradient(rgba(255, 90, 69, .10) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 90, 69, .10) 1px, transparent 1px);
+      background-size: 42px 42px;
+      mask-image: linear-gradient(to bottom, transparent, black 20%, black 80%, transparent);
+    }
+
+    .readout {
+      position: absolute;
+      top: 16px;
+      left: 18px;
+      z-index: 5;
+      color: var(--muted);
+      font: 11px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+      letter-spacing: .08em;
+    }
+
+    .readout b {
+      display: block;
+      color: var(--paper);
+      font-size: 18px;
+      letter-spacing: 0;
+    }
+
+    .state-label {
+      position: absolute;
+      right: 16px;
+      bottom: 14px;
+      z-index: 5;
+      color: var(--coral-light);
+      font: 700 10px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace;
+      letter-spacing: .13em;
+    }
+
+    .bomb {
+      --size: calc(118px + var(--danger) * 1.1px);
+      position: absolute;
+      top: 51%;
+      left: 50%;
+      width: var(--size);
+      height: var(--size);
+      transform: translate(-50%, -50%);
+      transition: width .34s cubic-bezier(.16, 1, .3, 1), height .34s cubic-bezier(.16, 1, .3, 1), transform .34s cubic-bezier(.16, 1, .3, 1);
+    }
+
+    .bomb::before,
+    .bomb::after {
+      position: absolute;
+      content: "";
+      pointer-events: none;
+    }
+
+    .bomb-body {
+      position: absolute;
+      inset: 9%;
+      display: grid;
+      place-items: center;
+      color: #fff9f5;
+      background: linear-gradient(145deg, var(--coral-light), var(--coral) 54%, var(--red-deep));
+      box-shadow: 0 20px 55px rgba(255, 90, 69, calc(.08 + var(--danger) * .003));
+      font: 900 clamp(27px, 5vw, 56px)/1 ui-monospace, SFMono-Regular, Consolas, monospace;
+      letter-spacing: -.1em;
+      transition: box-shadow .4s ease;
+    }
+
+    .bomb-body span { transform: translateX(-.06em); }
+    .bomb-body em {
+      position: absolute;
+      right: 13%;
+      bottom: 13%;
+      width: 18%;
+      height: 18%;
+      border: 2px solid rgba(255, 226, 214, .8);
+      border-radius: 50%;
+      opacity: calc(.2 + var(--danger) * .006);
+    }
+
+    /* 方向一：沿用当前页面的网格和状态仪表，把危险度变成可读的同心环。 */
+    .direction-a .bomb-body { border-radius: 38%; transform: rotate(45deg); }
+    .direction-a .bomb-body span { transform: rotate(-45deg) translateX(-.06em); }
+    .direction-a .bomb-body em { transform: rotate(-45deg); }
+    .direction-a .bomb::before {
+      inset: -14%;
+      border: 2px solid rgba(255, 90, 69, .78);
+      border-radius: 50%;
+      box-shadow: 0 0 0 10px rgba(255, 90, 69, .08), 0 0 0 22px rgba(255, 90, 69, .04);
+      transform: rotate(calc(var(--danger) * 1deg));
+    }
+    .direction-a .bomb::after {
+      top: -8%;
+      right: 9%;
+      width: 22%;
+      height: 24%;
+      border-top: 8px solid #0e0a0d;
+      border-right: 8px solid #0e0a0d;
+      border-radius: 8px 24px 0 0;
+      transform: rotate(24deg);
+    }
+
+    /* 方向二：更像一枚有生命的火种，膨胀由柔和呼吸和弯曲轮廓表达。 */
+    .direction-b .stage { background: radial-gradient(circle at 50% 58%, rgba(242, 154, 88, .18), transparent 44%); }
+    .direction-b .bomb { filter: drop-shadow(0 0 calc(8px + var(--danger) * .25px) rgba(255, 128, 108, .18)); }
+    .direction-b .bomb-body {
+      border-radius: 48% 52% 43% 57% / 54% 42% 58% 46%;
+      transform: rotate(-8deg);
+    }
+    .direction-b .bomb-body span { transform: rotate(8deg) translateX(-.06em); }
+    .direction-b .bomb::before {
+      top: -6%;
+      left: 50%;
+      width: 2px;
+      height: 28%;
+      background: var(--paper);
+      transform: rotate(-28deg);
+      transform-origin: bottom;
+    }
+    .direction-b .bomb::after {
+      top: -17%;
+      left: 52%;
+      width: 21%;
+      height: 24%;
+      border-radius: 56% 44% 58% 42%;
+      background: var(--orange);
+      box-shadow: 0 -8px 0 -2px var(--coral-light), 0 -19px 0 -8px rgba(242, 154, 88, .62);
+      opacity: calc(.35 + var(--danger) * .007);
+      transform: rotate(12deg) scale(calc(.7 + var(--danger) * .006));
+      transition: opacity .3s ease, transform .3s ease;
+    }
+    .direction-b .grid-lines { opacity: .12; }
+
+    /* 方向三：把“越来越接近”做成压迫式的聚焦，外圈会向中心收紧。 */
+    .direction-c .stage::before { border-color: rgba(255, 226, 214, .18); }
+    .direction-c .bomb { --size: calc(126px + var(--danger) * .95px); }
+    .direction-c .bomb-body {
+      border-radius: 50%;
+      border: 3px solid #ffe2d6;
+    }
+    .direction-c .bomb::before {
+      inset: calc(-34% + var(--danger) * .2%);
+      border: 1px solid rgba(255, 226, 214, .55);
+      border-radius: 50%;
+      box-shadow: inset 0 0 0 16px rgba(255, 90, 69, .05), 0 0 0 20px rgba(255, 90, 69, .06);
+      transition: inset .34s cubic-bezier(.16, 1, .3, 1);
+    }
+    .direction-c .bomb::after {
+      top: -14%;
+      right: 12%;
+      width: 20%;
+      height: 28%;
+      border-top: 8px solid #0e0a0d;
+      border-right: 8px solid #0e0a0d;
+      border-radius: 8px 30px 0 0;
+      transform: rotate(30deg);
+    }
+    .direction-c .grid-lines {
+      opacity: calc(.28 - var(--danger) * .002);
+      transform: scale(calc(1 - var(--danger) * .002));
+      transition: opacity .3s ease, transform .34s ease;
+    }
+
+    .fragments {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity .2s ease;
+    }
+    .fragment {
+      position: absolute;
+      width: 7px;
+      height: 7px;
+      background: var(--orange);
+      transform: translate(-50%, -50%) rotate(45deg);
+    }
+    .fragment:nth-child(1) { top: 34%; left: 24%; }
+    .fragment:nth-child(2) { top: 25%; left: 70%; background: var(--coral-light); }
+    .fragment:nth-child(3) { top: 72%; left: 76%; }
+    .fragment:nth-child(4) { top: 79%; left: 28%; background: var(--paper); }
+    .fragment:nth-child(5) { top: 46%; left: 15%; background: var(--coral-light); }
+    .fragment:nth-child(6) { top: 53%; left: 86%; }
+    .is-boom .fragments { opacity: 1; }
+    .is-boom .bomb { transform: translate(-50%, -50%) scale(1.46); opacity: .18; }
+    .is-boom .bomb-body { box-shadow: 0 0 0 30px rgba(255, 90, 69, .12), 0 0 90px rgba(242, 154, 88, .54); }
+    .is-boom .state-label { color: var(--paper); }
+
+    .direction-copy { padding-top: 8px; }
+    .direction-copy p { color: var(--muted); font-size: 13px; line-height: 1.7; }
+    .motion-line {
+      display: flex;
+      gap: 8px;
+      margin-top: 18px;
+      color: var(--paper);
+      font: 11px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace;
+      letter-spacing: .03em;
+    }
+    .motion-line span {
+      flex: 1;
+      padding-top: 9px;
+      border-top: 2px solid var(--line);
+    }
+    .motion-line span:last-child { border-color: var(--coral); }
+
+    .footnote {
+      margin-top: 22px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.7;
+    }
+
+    @media (max-width: 980px) {
+      .directions { grid-template-columns: 1fr; }
+      .direction { min-height: auto; }
+      .stage { height: 350px; }
+      .bomb { --size: calc(124px + var(--danger) * 1.05px); }
+    }
+
+    @media (max-width: 640px) {
+      .board { width: min(100% - 28px, 520px); padding-top: 28px; }
+      .masthead { display: block; }
+      .intro { margin-top: 20px; }
+      .control { grid-template-columns: 1fr auto; }
+      .control input { grid-column: 1 / -1; grid-row: 2; }
+      .stage { margin-inline: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <!--
+    设计假设：
+    - 方向板沿用 lib/main.dart 的近黑红、珊瑚红、橙色警戒色。
+    - 数字 67 只是当前方向稿的占位数字，正式实现时读取 GameEngine 的目标范围。
+    - 滑杆模拟 engine.danger：越接近目标，炸弹尺寸、光晕、外圈压力越强。
+    - 方向板只用于选型；用户选定后再把其中一版写入 Flutter 的 _rangeStage 与 _ExplosionOverlay。
+  -->
+  <main class="board">
+    <header class="masthead">
+      <div>
+        <p class="eyebrow">NUMBER BOMB / MOTION DIRECTIONS</p>
+        <h1>数字越近，炸弹越无法保持安静。</h1>
+      </div>
+      <p class="intro">三个同色系方向。拖动下方滑杆，查看从安全、临界到爆炸的变化。当前配色直接取自现有 Flutter 页面。</p>
+    </header>
+
+    <section class="control" aria-label="模拟危险度">
+      <span>安全</span>
+      <input id="danger" type="range" min="0" max="100" value="34" />
+      <strong><span id="dangerValue">34</span>% 接近</strong>
+    </section>
+
+    <section class="directions">
+      <article class="direction direction-a" data-direction>
+        <div class="direction-head">
+          <div>
+            <span class="direction-index">01 / CLEAR SIGNAL</span>
+            <h2>脉冲核心</h2>
+          </div>
+          <span class="tag">稳妥首选</span>
+        </div>
+        <div class="stage">
+          <div class="grid-lines"></div>
+          <div class="readout">TARGET<b>67</b></div>
+          <div class="bomb"><div class="bomb-body"><span>67</span><em></em></div></div>
+          <div class="fragments"><i class="fragment"></i><i class="fragment"></i><i class="fragment"></i><i class="fragment"></i><i class="fragment"></i><i class="fragment"></i></div>
+          <span class="state-label">RANGE / <b data-state>WARMING</b></span>
+        </div>
+        <div class="direction-copy">
+          <p>把现有的网格、状态条和珊瑚红逻辑集中到一个炸弹核心。危险度越高，同心环越紧，数字越醒目。</p>
+          <div class="motion-line"><span>慢慢放大</span><span>环线加速</span><span>爆点白闪</span></div>
+        </div>
+      </article>
+
+      <article class="direction direction-b" data-direction>
+        <div class="direction-head">
+          <div>
+            <span class="direction-index">02 / LIVING FUSE</span>
+            <h2>火种呼吸</h2>
+          </div>
+          <span class="tag">更有情绪</span>
+        </div>
+        <div class="stage">
+          <div class="grid-lines"></div>
+          <div class="readout">TARGET<b>67</b></div>
+          <div class="bomb"><div class="bomb-body"><span>67</span><em></em></div></div>
+          <div class="fragments"><i class="fragment"></i><i class="fragment"></i><i class="fragment"></i><i class="fragment"></i><i class="fragment"></i><i class="fragment"></i></div>
+          <span class="state-label">HEARTBEAT / <b data-state>LOW</b></span>
+        </div>
+        <div class="direction-copy">
+          <p>炸弹像一个会呼吸的火种。外轮廓有轻微不规则感，导火线先紧张起来，再把膨胀传到整个主体。</p>
+          <div class="motion-line"><span>呼吸</span><span>抖动</span><span>火花炸开</span></div>
+        </div>
+      </article>
+
+      <article class="direction direction-c" data-direction>
+        <div class="direction-head">
+          <div>
+            <span class="direction-index">03 / PRESSURE LOCK</span>
+            <h2>临界聚焦</h2>
+          </div>
+          <span class="tag">最有压迫感</span>
+        </div>
+        <div class="stage">
+          <div class="grid-lines"></div>
+          <div class="readout">TARGET<b>67</b></div>
+          <div class="bomb"><div class="bomb-body"><span>67</span><em></em></div></div>
+          <div class="fragments"><i class="fragment"></i><i class="fragment"></i><i class="fragment"></i><i class="fragment"></i><i class="fragment"></i><i class="fragment"></i></div>
+          <span class="state-label">PRESSURE / <b data-state>OPEN</b></span>
+        </div>
+        <div class="direction-copy">
+          <p>把“接近”做成空间压迫。外圈向中心收紧，背景网格变暗，用户的注意力只剩下目标数字和爆炸结果。</p>
+          <div class="motion-line"><span>圈层收紧</span><span>画面变暗</span><span>中心爆裂</span></div>
+        </div>
+      </article>
+    </section>
+
+    <p class="footnote">建议：如果要保留当前页面的清晰信息层级，选 01；如果希望炸弹更像游戏主角，选 02；如果希望猜数字时更紧张，选 03。</p>
+  </main>
+
+  <script>
+    const range = document.querySelector('#danger');
+    const value = document.querySelector('#dangerValue');
+    const directions = [...document.querySelectorAll('[data-direction]')];
+
+    function renderDanger(danger) {
+      // 统一把接近度传给三版，方便比较“同一业务状态”的不同视觉表达。
+      document.documentElement.style.setProperty('--danger', danger);
+      value.textContent = danger;
+      directions.forEach((direction) => {
+        direction.classList.toggle('is-boom', danger >= 96);
+        const state = direction.querySelector('[data-state]');
+        if (danger >= 96) state.textContent = 'BOOM';
+        else if (danger >= 76) state.textContent = 'CRITICAL';
+        else if (danger >= 42) state.textContent = direction.classList.contains('direction-b') ? 'RISING' : 'ALERT';
+        else state.textContent = direction.classList.contains('direction-b') ? 'LOW' : direction.classList.contains('direction-c') ? 'OPEN' : 'WARMING';
+      });
+    }
+
+    range.addEventListener('input', (event) => renderDanger(Number(event.target.value)));
+    renderDanger(Number(range.value));
+  </script>
+</body>
+</html>

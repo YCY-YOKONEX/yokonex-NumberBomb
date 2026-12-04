@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>数字炸弹 · 三个新方向</title>
+  <style>
+    :root {
+      --bg: #0d0a0b;
+      --panel: #171012;
+      --paper: #f7ece8;
+      --muted: #a88b8a;
+      --red: #ff5a45;
+      --hot: #ff806c;
+      --orange: #f29a58;
+      --deep: #8d152e;
+      --line: rgba(255, 90, 69, .23);
+      --danger: 32;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-width: 320px;
+      color: var(--paper);
+      background: radial-gradient(circle at 50% -20%, rgba(255, 90, 69, .14), transparent 34rem), var(--bg);
+      font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    }
+    .board { width: min(1480px, calc(100% - 48px)); margin: auto; padding: 52px 0 64px; }
+    .masthead { display: flex; justify-content: space-between; align-items: end; gap: 36px; padding-bottom: 28px; border-bottom: 1px solid var(--line); }
+    .eyebrow { margin: 0 0 14px; color: var(--hot); font: 700 12px/1 ui-monospace, Consolas, monospace; letter-spacing: .22em; }
+    h1, h2, p { margin: 0; }
+    h1 { max-width: 760px; font-size: clamp(34px, 5vw, 72px); line-height: .98; letter-spacing: -.07em; }
+    .intro { max-width: 380px; color: var(--muted); font-size: 14px; line-height: 1.8; }
+    .control { display: grid; grid-template-columns: auto minmax(220px, 440px) auto; align-items: center; gap: 18px; margin: 28px 0 22px; color: var(--muted); font: 12px/1 ui-monospace, Consolas, monospace; letter-spacing: .08em; }
+    .control strong { color: var(--paper); font-size: 18px; letter-spacing: 0; }
+    input[type="range"] { width: 100%; height: 4px; accent-color: var(--red); cursor: pointer; }
+    .directions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+    .direction { position: relative; min-height: 704px; overflow: hidden; background: var(--panel); border: 1px solid var(--line); }
+    .direction-head, .copy { position: relative; z-index: 2; padding-inline: 25px; }
+    .direction-head { display: flex; justify-content: space-between; align-items: start; gap: 12px; padding-top: 25px; }
+    .index { color: var(--red); font: 12px/1 ui-monospace, Consolas, monospace; letter-spacing: .15em; }
+    h2 { margin-top: 12px; font-size: 26px; letter-spacing: -.04em; }
+    .tag { padding: 7px 9px; border: 1px solid rgba(247, 236, 232, .28); color: var(--paper); font: 10px/1 ui-monospace, Consolas, monospace; letter-spacing: .1em; white-space: nowrap; }
+    .stage { position: relative; height: 390px; margin: 20px 18px 0; overflow: hidden; isolation: isolate; }
+    .stage::before { position: absolute; inset: 8% 4% 3%; border: 1px solid rgba(255, 90, 69, .12); content: ""; }
+    .ticks { position: absolute; inset: 0; opacity: .43; background: repeating-conic-gradient(from 0deg, rgba(255, 90, 69, .24) 0 1deg, transparent 1deg 15deg); mask-image: radial-gradient(circle, black 0 45%, transparent 46%); }
+    .readout { position: absolute; top: 16px; left: 18px; z-index: 5; color: var(--muted); font: 11px/1.4 ui-monospace, Consolas, monospace; letter-spacing: .08em; }
+    .readout b { display: block; color: var(--paper); font-size: 18px; letter-spacing: 0; }
+    .status { position: absolute; right: 16px; bottom: 14px; z-index: 5; color: var(--hot); font: 700 10px/1.4 ui-monospace, Consolas, monospace; letter-spacing: .13em; }
+    .bomb { --size: calc(124px + var(--danger) * 1.04px); position: absolute; top: 52%; left: 50%; width: var(--size); height: var(--size); transform: translate(-50%, -50%); transition: width .72s cubic-bezier(.16, 1, .3, 1), height .72s cubic-bezier(.16, 1, .3, 1), opacity .42s ease, filter .72s ease; will-change: width, height, transform; }
+    .bomb-body { position: absolute; inset: 8%; display: grid; place-items: center; color: #fff9f5; background: linear-gradient(140deg, var(--hot), var(--red) 54%, var(--deep)); font: 900 clamp(27px, 5vw, 58px)/1 ui-monospace, Consolas, monospace; letter-spacing: -.1em; transition: box-shadow .72s cubic-bezier(.16, 1, .3, 1), border-color .5s ease, background .72s ease; will-change: transform, box-shadow; }
+    .bomb-body span { transform: translateX(-.05em); }
+    .bomb-body em { position: absolute; right: 12%; bottom: 12%; width: 17%; height: 17%; border: 2px solid rgba(255, 226, 214, .8); border-radius: 50%; }
+    .wire { position: absolute; top: -16%; left: 59%; width: 28%; height: 42%; border-top: 6px solid #0e0a0d; border-right: 6px solid #0e0a0d; border-radius: 4px 30px 0 0; transform: rotate(22deg); }
+    .spark { position: absolute; width: 9px; height: 9px; background: var(--orange); transform: rotate(45deg); opacity: calc(.35 + var(--danger) * .007); }
+    .spark.one { top: 23%; left: 28%; }.spark.two { top: 30%; right: 19%; background: var(--paper); }.spark.three { bottom: 25%; left: 20%; }.spark.four { right: 22%; bottom: 23%; }
+
+    /* 方向一：硬朗的机械块面，把危险度做成弹簧被压缩的物理反馈。 */
+    .direction-a .stage { background: linear-gradient(135deg, rgba(255, 90, 69, .05), transparent 42%); }
+    .direction-a .bomb-body { clip-path: polygon(18% 0, 82% 0, 100% 18%, 100% 82%, 82% 100%, 18% 100%, 0 82%, 0 18%); border: 3px solid var(--paper); transform: rotate(45deg); animation: mechanicalHover 3.4s cubic-bezier(.45, 0, .2, 1) infinite; }
+    .direction-a .bomb-body span { transform: rotate(-45deg) translateX(-.05em); }
+    .direction-a .bomb::before { position: absolute; inset: -13%; border: 2px solid var(--red); border-radius: 50%; content: ""; box-shadow: 0 0 0 14px rgba(255, 90, 69, .06); transform: scale(calc(1 - var(--danger) * .002)); transition: transform .72s cubic-bezier(.16, 1, .3, 1), box-shadow .72s ease; }
+    .direction-a .bomb::after { position: absolute; top: 46%; left: -27%; width: 23%; height: 8%; border-top: 5px solid var(--orange); border-bottom: 5px solid var(--orange); content: ""; transform: skewX(-24deg); }
+    .direction-a .wire { transform: rotate(20deg); }
+
+    /* 方向二：裂隙熔核，把接近目标变成内部压力不断撑开的红色裂纹。 */
+    .direction-b .stage { background: radial-gradient(circle at 50% 56%, rgba(242, 154, 88, .16), transparent 46%); }
+    .direction-b .bomb-body { border-radius: 50%; border: 4px solid rgba(255, 226, 214, .75); box-shadow: inset 0 0 0 7px rgba(141, 21, 46, .28); animation: coreBreath 2.2s cubic-bezier(.45, 0, .2, 1) infinite; }
+    .direction-b .bomb-body::before, .direction-b .bomb-body::after { position: absolute; background: var(--orange); content: ""; transform-origin: center; opacity: calc(.25 + var(--danger) * .007); transition: opacity .72s ease, height .72s cubic-bezier(.16, 1, .3, 1), transform .72s cubic-bezier(.16, 1, .3, 1); }
+    .direction-b .bomb-body::before { width: 4px; height: 67%; transform: rotate(42deg); }
+    .direction-b .bomb-body::after { width: 3px; height: 52%; transform: rotate(-58deg); }
+    .direction-b .bomb::before { position: absolute; inset: -9%; border: 1px dashed rgba(255, 128, 108, .55); border-radius: 50%; content: ""; transform: rotate(calc(var(--danger) * 1deg)); transition: transform 1.1s cubic-bezier(.16, 1, .3, 1), opacity .72s ease; animation: orbit 8s linear infinite; }
+    .direction-b .wire { border-color: var(--paper); }
+
+    /* 方向三：警报面板，把炸弹做成一块会逼近红区的“现场仪表”。 */
+    .direction-c .stage { background: repeating-linear-gradient(0deg, rgba(255, 90, 69, .06) 0 1px, transparent 1px 12px); }
+    .direction-c .bomb { width: calc(174px + var(--danger) * .78px); height: calc(146px + var(--danger) * .62px); }
+    .direction-c .bomb-body { inset: 13% 5%; border: 2px solid var(--paper); border-radius: 8px; background: linear-gradient(90deg, var(--deep), var(--red) 58%, var(--hot)); box-shadow: inset 0 0 0 8px rgba(13, 10, 11, .18); animation: panelFloat 3.8s cubic-bezier(.45, 0, .2, 1) infinite; }
+    .direction-c .bomb-body span { letter-spacing: -.08em; }
+    .direction-c .bomb::before { position: absolute; top: 7%; left: 4%; width: 92%; height: 8px; background: linear-gradient(90deg, var(--orange) calc(var(--danger) * 1%), rgba(247, 236, 232, .14) 0); border: 1px solid rgba(247, 236, 232, .5); content: ""; transition: background 1s cubic-bezier(.16, 1, .3, 1), box-shadow .72s ease; }
+    .direction-c .bomb::after { position: absolute; top: -10%; right: 13%; width: 17%; height: 23%; border-top: 7px solid #0e0a0d; border-right: 7px solid #0e0a0d; border-radius: 6px 26px 0 0; content: ""; transform: rotate(27deg); }
+    .direction-c .wire { display: none; }
+    .direction-c .ticks { opacity: .2; }
+
+    .fragments { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .15s ease; }
+    .is-boom .fragments { opacity: 1; }
+    .is-boom .bomb { animation: detonate .86s cubic-bezier(.16, 1, .3, 1) both; }
+    .is-boom .bomb-body { box-shadow: 0 0 0 26px rgba(255, 90, 69, .13), 0 0 90px rgba(242, 154, 88, .5); }
+    .is-boom .status { color: var(--paper); }
+    .copy { padding-top: 8px; }
+    .copy p { color: var(--muted); font-size: 13px; line-height: 1.7; }
+    .motion { display: flex; gap: 8px; margin-top: 18px; color: var(--paper); font: 11px/1.4 ui-monospace, Consolas, monospace; }
+    .motion span { flex: 1; padding-top: 9px; border-top: 2px solid var(--line); }
+    .motion span:last-child { border-color: var(--red); }
+    .footnote { margin-top: 22px; color: var(--muted); font-size: 12px; line-height: 1.7; }
+    @keyframes mechanicalHover { 0%, 100% { transform: rotate(45deg) translateY(0); } 50% { transform: rotate(45deg) translateY(-4px); } }
+    @keyframes coreBreath { 0%, 100% { transform: scale(calc(1 + var(--danger) * .0005)); } 50% { transform: scale(calc(1.018 + var(--danger) * .0005)); } }
+    @keyframes panelFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+    @keyframes orbit { to { rotate: 360deg; } }
+    @keyframes detonate { 0% { transform: translate(-50%, -50%) scale(1); opacity: 1; filter: brightness(1); } 34% { transform: translate(-50%, -50%) scale(1.13); opacity: 1; filter: brightness(1.65); } 100% { transform: translate(-50%, -50%) scale(1.52); opacity: .15; filter: brightness(2.1); } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .001ms !important; } }
+    @media (max-width: 980px) { .directions { grid-template-columns: 1fr; } .direction { min-height: auto; } }
+    @media (max-width: 640px) { .board { width: calc(100% - 28px); padding-top: 28px; } .masthead { display: block; } .intro { margin-top: 20px; } .control { grid-template-columns: 1fr auto; } .control input { grid-column: 1 / -1; grid-row: 2; } }
+  </style>
+</head>
+<body>
+  <!--
+    设计假设：这是第二轮方向板，保留当前 Flutter 页面色彩，换掉上一轮的表达逻辑。
+    滑杆模拟 GameEngine.danger；正式接入时仍由 engine.danger 驱动炸弹尺寸与爆炸状态。
+  -->
+  <main class="board">
+    <header class="masthead">
+      <div><p class="eyebrow">NUMBER BOMB / NEW DIRECTIONS</p><h1>这一次，让炸弹更像一个正在失控的东西。</h1></div>
+      <p class="intro">三种新的同色系造型。它们分别从物理压缩、内部裂解、现场警报三个角度表达“越来越接近”。</p>
+    </header>
+    <section class="control"><span>安全</span><input id="danger" type="range" min="0" max="100" value="32" /><strong><span id="dangerValue">32</span>% 接近</strong></section>
+    <section class="directions">
+      <article class="direction direction-a" data-direction>
+        <div class="direction-head"><div><span class="index">01 / SPRING LOADED</span><h2>机械压簧</h2></div><span class="tag">更硬朗</span></div>
+        <div class="stage"><div class="ticks"></div><div class="readout">TARGET<b>67</b></div><div class="bomb"><div class="bomb-body"><span>67</span><em></em></div><i class="wire"></i></div><i class="spark one"></i><i class="spark two"></i><i class="spark three"></i><i class="spark four"></i><div class="fragments"></div><span class="status">PRESSURE / <b data-state>LOW</b></span></div>
+        <div class="copy"><p>炸弹像被机械装置压住。数字越近，外圈越收紧，边缘越硬，最后以一次强烈的弹簧释放完成爆炸。</p><div class="motion"><span>压缩</span><span>卡紧</span><span>释放</span></div></div>
+      </article>
+      <article class="direction direction-b" data-direction>
+        <div class="direction-head"><div><span class="index">02 / CORE FRACTURE</span><h2>裂隙熔核</h2></div><span class="tag">更有质感</span></div>
+        <div class="stage"><div class="ticks"></div><div class="readout">TARGET<b>67</b></div><div class="bomb"><div class="bomb-body"><span>67</span><em></em></div><i class="wire"></i></div><i class="spark one"></i><i class="spark two"></i><i class="spark three"></i><i class="spark four"></i><div class="fragments"></div><span class="status">CORE / <b data-state>STABLE</b></span></div>
+        <div class="copy"><p>圆形炸弹内部慢慢裂开，橙色裂隙从浅到深。接近临界点时，裂纹把数字包住，爆炸像从内部撑破外壳。</p><div class="motion"><span>发热</span><span>裂开</span><span>撑破</span></div></div>
+      </article>
+      <article class="direction direction-c" data-direction>
+        <div class="direction-head"><div><span class="index">03 / RED ZONE</span><h2>警报倒计时</h2></div><span class="tag">最像游戏</span></div>
+        <div class="stage"><div class="ticks"></div><div class="readout">TARGET<b>67</b></div><div class="bomb"><div class="bomb-body"><span>67</span><em></em></div></div><i class="spark one"></i><i class="spark two"></i><i class="spark three"></i><i class="spark four"></i><div class="fragments"></div><span class="status">ZONE / <b data-state>GREEN</b></span></div>
+        <div class="copy"><p>炸弹变成一块现场警报装置。顶部危险条持续填满，主体从小型仪表膨胀成占满视线的红区。</p><div class="motion"><span>绿区</span><span>红区</span><span>爆屏</span></div></div>
+      </article>
+    </section>
+    <p class="footnote">选择建议：想要力量感选 01；想要视觉记忆点选 02；想要最直接的游戏反馈选 03。</p>
+  </main>
+  <script>
+    const range = document.querySelector('#danger');
+    const value = document.querySelector('#dangerValue');
+    const directions = [...document.querySelectorAll('[data-direction]')];
+    function renderDanger(danger) {
+      // 三版共享同一个接近度，确保视觉差异来自造型和动效，而不是业务状态不同。
+      document.documentElement.style.setProperty('--danger', danger);
+      value.textContent = danger;
+      directions.forEach((direction) => {
+        direction.classList.toggle('is-boom', danger >= 96);
+        const state = direction.querySelector('[data-state]');
+        if (danger >= 96) state.textContent = 'BOOM';
+        else if (danger >= 78) state.textContent = direction.classList.contains('direction-b') ? 'FRACTURE' : 'CRITICAL';
+        else if (danger >= 45) state.textContent = direction.classList.contains('direction-c') ? 'AMBER' : direction.classList.contains('direction-b') ? 'HEATING' : 'TENSION';
+        else state.textContent = direction.classList.contains('direction-c') ? 'GREEN' : direction.classList.contains('direction-b') ? 'STABLE' : 'LOW';
+      });
+    }
+    range.addEventListener('input', (event) => renderDanger(Number(event.target.value)));
+    renderDanger(Number(range.value));
+  </script>
+</body>
+</html>
